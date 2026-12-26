@@ -18,6 +18,9 @@ type SpriteUse = {
   yPos?: number;
   needsRecolor?: boolean;
   recolors?: DrawCall["recolors"];
+  sourceRect?: { x: 0; y: 0; width: number; height: number };
+  destinationRect?: { x: 0; y: number; width: number; height: number };
+  frameGrid?: { columns: number; rows: number; frameSize: number };
   area?: string;
   areaLayerType?: CustomAreaItem["type"];
   compositeOrder: number;
@@ -44,7 +47,7 @@ export type CompositionIndexInput = {
 
 export type CompositionIndex = {
   format: "universal-lpc-composition-index";
-  version: 1;
+  version: 2;
   image: string;
   bodyType: string;
   selections: Selections;
@@ -52,6 +55,7 @@ export type CompositionIndex = {
   composition: {
     width: number;
     height: number;
+    coordinateSpace: "pixels-from-top-left";
     frameSize: number;
     standardFramesPerRow: number;
     standardAnimations: Record<
@@ -87,6 +91,7 @@ export type CompositionIndex = {
     zPos: number;
     animation: string;
     yPos: number;
+    destinationRect: { x: 0; y: number; width: number; height: number };
     embeddedInImage: true;
   }>;
 };
@@ -118,6 +123,7 @@ function getOrCreateIndexedSprite(
 }
 
 function createStandardUse(draw: DrawCall, compositeOrder: number): SpriteUse {
+  const sourceSize = draw.sourceSize;
   return {
     kind: "standard",
     itemId: draw.itemId,
@@ -129,6 +135,32 @@ function createStandardUse(draw: DrawCall, compositeOrder: number): SpriteUse {
     yPos: draw.yPos,
     needsRecolor: draw.needsRecolor,
     recolors: draw.recolors,
+    ...(sourceSize
+      ? {
+          sourceRect: {
+            x: 0,
+            y: 0,
+            width: sourceSize.width,
+            height: sourceSize.height,
+          },
+          destinationRect: {
+            x: 0,
+            y: draw.yPos,
+            width: sourceSize.width,
+            height: sourceSize.height,
+          },
+          ...(sourceSize.width % FRAME_SIZE === 0 &&
+          sourceSize.height % FRAME_SIZE === 0
+            ? {
+                frameGrid: {
+                  columns: sourceSize.width / FRAME_SIZE,
+                  rows: sourceSize.height / FRAME_SIZE,
+                  frameSize: FRAME_SIZE,
+                },
+              }
+            : {}),
+        }
+      : {}),
     compositeOrder,
   };
 }
@@ -169,6 +201,12 @@ export function createCompositionIndex(
         zPos: draw.zPos,
         animation: draw.animation,
         yPos: draw.yPos,
+        destinationRect: {
+          x: 0,
+          y: draw.yPos,
+          width: draw.source.image.naturalWidth,
+          height: draw.source.image.naturalHeight,
+        },
         embeddedInImage: true,
       });
       return;
@@ -224,7 +262,7 @@ export function createCompositionIndex(
 
   return {
     format: "universal-lpc-composition-index",
-    version: 1,
+    version: 2,
     image: "character-spritesheet.png",
     bodyType: input.bodyType,
     selections: input.selections,
@@ -232,6 +270,7 @@ export function createCompositionIndex(
     composition: {
       width: input.width,
       height: input.height,
+      coordinateSpace: "pixels-from-top-left",
       frameSize: FRAME_SIZE,
       standardFramesPerRow: STANDARD_ANIMATION_FRAMES_PER_ROW,
       standardAnimations,

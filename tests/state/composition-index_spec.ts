@@ -25,6 +25,7 @@ describe("composition index", () => {
           layerNum: 1,
           animation: "walk",
           yPos: 512,
+          sourceSize: { width: 576, height: 256 },
           source: {
             kind: "catalog",
             spritePath: "spritesheets/body/light/walk.svg",
@@ -51,6 +52,7 @@ describe("composition index", () => {
     const index = createCompositionIndex(input);
 
     expect(index.format).to.equal("universal-lpc-composition-index");
+    expect(index.version).to.equal(2);
     expect(index.bodyType).to.equal("female");
     expect(Object.keys(index.files)).to.deep.equal([
       "body/light/walk.svg",
@@ -69,6 +71,18 @@ describe("composition index", () => {
       recolors: undefined,
       compositeOrder: 1,
     });
+    expect(index.files["body/light/walk.svg"].uses[0].sourceRect).to.deep.equal(
+      { x: 0, y: 0, width: 576, height: 256 },
+    );
+    expect(
+      index.files["body/light/walk.svg"].uses[0].destinationRect,
+    ).to.deep.equal({ x: 0, y: 512, width: 576, height: 256 });
+    expect(index.files["body/light/walk.svg"].uses[0].frameGrid).to.deep.equal({
+      columns: 9,
+      rows: 4,
+      frameSize: 64,
+    });
+    expect(index.composition.coordinateSpace).to.equal("pixels-from-top-left");
     expect(index.composition.standardAnimations.walk.yOffset).to.equal(512);
     expect(
       index.composition.standardAnimations["1h_slash"].sourceFolder,
@@ -93,7 +107,13 @@ describe("composition index", () => {
           layerNum: 0,
           animation: "walk",
           yPos: 512,
-          source: { kind: "custom", image: {} as HTMLImageElement },
+          source: {
+            kind: "custom",
+            image: {
+              naturalWidth: 832,
+              naturalHeight: 3456,
+            } as HTMLImageElement,
+          },
         },
       ],
       customAreaItems: {
@@ -134,6 +154,7 @@ describe("composition index", () => {
         zPos: 5,
         animation: "walk",
         yPos: 512,
+        destinationRect: { x: 0, y: 512, width: 832, height: 3456 },
         embeddedInImage: true,
       },
     ]);
@@ -175,5 +196,49 @@ describe("composition index", () => {
         /Unexpected sprite source path/.test(error.message);
     }
     expect(expectedError).to.equal(true);
+  });
+
+  it("preserves exact SVG viewport geometry when it does not fit a 64px grid", () => {
+    const input: CompositionIndexInput = {
+      bodyType: "male",
+      selections: {},
+      width: 832,
+      height: 3456,
+      drawCalls: [
+        {
+          itemId: "irregular-sheet",
+          variant: null,
+          zPos: 10,
+          layerNum: 1,
+          animation: "walk",
+          yPos: 512,
+          sourceSize: { width: 384, height: 254 },
+          source: {
+            kind: "catalog",
+            spritePath: "spritesheets/body/irregular.svg",
+          },
+        },
+      ],
+      customAreaItems: {},
+      customAnimationYPositions: {},
+      customAnimationDefinitions: {},
+    };
+
+    const use =
+      createCompositionIndex(input).files["body/irregular.svg"].uses[0];
+
+    expect(use.sourceRect).to.deep.equal({
+      x: 0,
+      y: 0,
+      width: 384,
+      height: 254,
+    });
+    expect(use.destinationRect).to.deep.equal({
+      x: 0,
+      y: 512,
+      width: 384,
+      height: 254,
+    });
+    expect(use.frameGrid).to.equal(undefined);
   });
 });

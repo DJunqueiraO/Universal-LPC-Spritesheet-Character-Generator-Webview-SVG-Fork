@@ -102,6 +102,7 @@ export type DrawCall = {
   layerNum: number;
   animation: string;
   yPos: number;
+  sourceSize?: { width: number; height: number };
   needsRecolor?: boolean;
   source: LayerSource;
 };
@@ -580,6 +581,10 @@ async function runRenderCharacter(
     // Draw all items in sorted z-order
     for (const { item, img, success } of loadedItems) {
       if (success && img) {
+        item.sourceSize = {
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+        };
         const recolorStart = performance.now();
         const imageToDraw = await getImageToDraw(
           catalog,
