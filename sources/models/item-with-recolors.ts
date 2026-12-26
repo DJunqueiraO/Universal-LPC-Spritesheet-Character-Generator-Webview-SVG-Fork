@@ -1,6 +1,7 @@
 import type { CatalogReader, ItemMerged } from "../state/catalog.ts";
 import { drawRecolorPreview } from "../canvas/palette-recolor.ts";
 import {
+  customColorHex,
   customColorKey,
   getBasePalette,
   getPaletteOptions,
@@ -31,6 +32,7 @@ export type ItemWithRecolorsModel = {
 export type RecolorPaletteOptionModel = {
   readonly label?: string;
   readonly color: string;
+  readonly hexColor: string;
   prepareSelection(): void;
   selectColor(color: string): void;
 };
@@ -41,19 +43,23 @@ function applyRememberedColors(
   meta: ItemMerged,
   options: readonly PaletteOption[],
   selectedColors: Record<string, string>,
-  isSelected: boolean,
   isCompatible: boolean,
 ): void {
-  if (isSelected || !isCompatible) return;
-  if (!state.selections[getSelectionGroup(itemId)]) return;
+  if (!isCompatible) return;
+  const hasSelectionInGroup = Boolean(
+    state.selections[getSelectionGroup(itemId)],
+  );
 
   for (let index = 0; index < options.length; index++) {
     const option = options[index];
     const group =
       index === 0 ? meta.type_name : (option.type_name ?? meta.type_name);
-    const mapped = selectedColors[group];
+    const mapped = state.rememberedColors[group] ?? selectedColors[group];
     const recolor =
-      mapped ?? (index === 0 ? meta.recolors[0]?.variants?.[0] : undefined);
+      mapped ??
+      (hasSelectionInGroup && index === 0
+        ? meta.recolors[0]?.variants?.[0]
+        : undefined);
     if (recolor) {
       selectItem(
         state,
@@ -86,10 +92,12 @@ export const itemWithRecolorsModelFactory = {
     const [paletteOptions, selectedColors] = isExpanded
       ? getPaletteOptions(catalog, state, itemId, meta)
       : [[], {}];
+    Object.assign(state.rememberedColors, selectedColors);
     const selectColor = (index: number, recolor: string) => {
       const option = paletteOptions[index];
       const subGroup =
         option.type_name !== meta.type_name ? option.type_name : null;
+      state.rememberedColors[subGroup ?? meta.type_name] = recolor;
       selectItem(
         state,
         itemId,
@@ -106,19 +114,39 @@ export const itemWithRecolorsModelFactory = {
           meta,
           paletteOptions,
           selectedColors,
-          isSelected,
           isCompatible,
         );
       const baseColors =
         option.colors ??
         getBasePalette(catalog, option.material).unwrapOr(["", "", []])[2];
-      const customColorMatch = /^custom-([\da-f]{6})$/i.exec(
-        option.selectionColor ?? "",
+      const selectedCustomColor = customColorHex(
+        option.selectionColor ??
+          state.rememberedColors[option.type_name ?? meta.type_name] ??
+          "",
       );
+      const customColorMatch = selectedCustomColor
+        ? /^#([\da-f]{6})/i.exec(selectedCustomColor)
+        : null;
+      const rememberedColor =
+        state.rememberedColors[option.type_name ?? meta.type_name];
+      const rememberedPalette =
+        rememberedColor && !customColorHex(rememberedColor)
+          ? getBasePalette(catalog, option.material, rememberedColor).unwrapOr([
+              "",
+              "",
+              [],
+            ])[2]
+          : null;
       return {
         label: option.label,
         color:
           (customColorMatch ? `#${customColorMatch[1]}` : undefined) ??
+          rememberedPalette?.[Math.floor((rememberedPalette.length - 1) / 2)] ??
+          baseColors[Math.floor((baseColors.length - 1) / 2)] ??
+          "#808080",
+        hexColor:
+          selectedCustomColor ??
+          rememberedPalette?.[Math.floor((rememberedPalette.length - 1) / 2)] ??
           baseColors[Math.floor((baseColors.length - 1) / 2)] ??
           "#808080",
         prepareSelection,
@@ -152,6 +180,11 @@ export const itemWithRecolorsModelFactory = {
             state.selections,
           )) {
             if (selectedItem.itemId === itemId) {
+              const recolor =
+                selectedColors[selectionGroup] ??
+                selectedItem.recolor ??
+                selectedItem.variant;
+              if (recolor) state.rememberedColors[selectionGroup] = recolor;
               delete state.selections[selectionGroup];
             }
           }
@@ -163,6 +196,7 @@ export const itemWithRecolorsModelFactory = {
 
         const firstOption = optionModels[0];
         const defaultRecolor =
+          state.rememberedColors[group] ??
           meta.recolors[0]?.variants?.[0] ??
           (meta.recolors[0]?.source && firstOption
             ? customColorKey(firstOption.color)

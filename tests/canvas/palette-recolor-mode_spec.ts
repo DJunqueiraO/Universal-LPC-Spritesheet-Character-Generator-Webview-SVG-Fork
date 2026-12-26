@@ -67,6 +67,20 @@ describe("canvas/palette-recolor WebGL mode / stats / fallback", () => {
     expect(readPixel(out, 0, 0)).to.deep.include({ r: 0, g: 0, b: 255 });
   });
 
+  it("applies custom palette opacity to matched pixels", async () => {
+    setPaletteRecolorMode("cpu");
+    const out = await recolorImage(solidCanvas(255, 0, 0), [
+      { source: ["#FF0000"], target: ["#0000FF"], opacity: 0x50 / 255 },
+    ]);
+
+    expect(readPixel(out, 0, 0)).to.deep.include({
+      r: 0,
+      g: 0,
+      b: 255,
+      a: 80,
+    });
+  });
+
   it("resetRecolorStats clears counters", async () => {
     setPaletteRecolorMode("cpu");
     await recolorImage(solidCanvas(255, 0, 0), [

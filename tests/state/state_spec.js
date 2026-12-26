@@ -261,12 +261,14 @@ describe("state/state.ts", () => {
       const redraw = sinon.stub();
       setStateDeps({ selectDefaults: selectDefaultsStub, redraw });
       state.selections = { body: { itemId: "x" } };
+      state.rememberedColors = { body: "custom-123456" };
       state.customUploadedImage = {};
       state.customImageZPos = 7;
 
       await resetAll(state);
 
       expect(state.selections).to.deep.equal({});
+      expect(state.rememberedColors).to.deep.equal({});
       expect(state.customUploadedImage).to.be.null;
       expect(state.customImageZPos).to.equal(0);
       expect(selectDefaultsStub.calledOnce).to.be.true;

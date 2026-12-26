@@ -334,6 +334,26 @@ describe("state/palettes.ts", () => {
     expect(palette[0]).not.to.equal("#271920");
   });
 
+  it("uses the custom RGBA key to build the selected palette option", () => {
+    state.selections = {
+      body: {
+        itemId: "body",
+        recolor: "custom-00ff0080",
+      },
+    };
+
+    const meta = catalog.getItemLite("body").unwrapOr(null);
+    const [options, selectedColors] = getPaletteOptions(
+      catalog,
+      state,
+      "body",
+      meta,
+    );
+
+    expect(selectedColors.body).to.equal("custom-00ff0080");
+    expect(options[0].colors[1]).to.equal("#00ff00");
+  });
+
   it("accepts custom body colors when propagating matchBodyColor", () => {
     state.selections = {
       body: {

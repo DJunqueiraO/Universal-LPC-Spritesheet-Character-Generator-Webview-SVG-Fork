@@ -1,8 +1,27 @@
 import { expect } from "chai";
 import { describe, it } from "mocha-globals";
-import { createCustomPalette } from "../../sources/state/palettes.ts";
+import {
+  createCustomPalette,
+  customColorHex,
+  customColorKey,
+  customColorOpacity,
+  isCustomColorKey,
+} from "../../sources/state/palettes.ts";
 
 describe("state/palettes.ts custom colors", () => {
+  it("preserves an optional alpha byte in custom color keys", () => {
+    const key = customColorKey("#cc866550");
+    if (!key) throw new Error("expected valid custom RGBA color");
+
+    expect(key).to.equal("custom-cc866550");
+    expect(isCustomColorKey(key)).to.equal(true);
+    expect(customColorHex(key)).to.equal("#cc866550");
+    expect(customColorOpacity(key)).to.equal(0x50 / 255);
+    expect(
+      createCustomPalette(["#271920", "#cc8665", "#faece7"], "#cc866550")[1],
+    ).to.equal("#cc8665");
+  });
+
   it("uses the chosen color's intensity as the body's middle tone", () => {
     const skinTones = [
       "#271920",

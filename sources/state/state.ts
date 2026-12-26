@@ -54,6 +54,7 @@ export type State = {
   enabledAnimations: Record<string, boolean>;
 
   // transient UI state (never saved)
+  rememberedColors: Record<string, string>;
   expandedNodes: Record<string, boolean>;
   searchQuery: string;
   customUploadedImage: HTMLImageElement | null;
@@ -144,6 +145,7 @@ export function createState(): State {
 
     // State that is currently not saved but could be in future
     selectedAnimation: "walk",
+    rememberedColors: {},
     expandedNodes: {},
     searchQuery: "",
     showTransparencyGrid: true,
@@ -229,6 +231,7 @@ export async function selectDefaults(state: State): Promise<void> {
 export async function resetAll(state: State): Promise<void> {
   const deps = getStateDeps();
   state.selections = {};
+  state.rememberedColors = {};
   state.customUploadedImage = null;
   state.customImageZPos = 0;
   await deps.selectDefaults(state);
@@ -266,7 +269,7 @@ export function applyMatchBodyColor(
     if (
       recolorToMatch &&
       (meta.recolors?.[0]?.variants?.includes(recolorToMatch) ||
-        /^custom-[\da-f]{6}$/i.test(recolorToMatch))
+        /^custom-[\da-f]{6}(?:[\da-f]{2})?$/i.test(recolorToMatch))
     ) {
       selection.recolor = recolorToMatch;
       selection.name = `${meta.name} (${recolorToMatch})`;

@@ -33,17 +33,27 @@ export const CUSTOM_COLOR_PREFIX = "custom-";
 const MAX_CUSTOM_PALETTE_LIGHTNESS = 0.95;
 
 export function isCustomColorKey(value: string): boolean {
-  return /^custom-[\da-f]{6}$/i.test(value);
+  return /^custom-[\da-f]{6}(?:[\da-f]{2})?$/i.test(value);
 }
 
 export function customColorKey(value: string): string | null {
-  return /^#[\da-f]{6}$/i.test(value)
+  return /^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(value)
     ? `${CUSTOM_COLOR_PREFIX}${value.slice(1).toLowerCase()}`
     : null;
 }
 
+export function customColorHex(value: string): string | null {
+  const match = /^custom-([\da-f]{6})([\da-f]{2})?$/i.exec(value);
+  return match ? `#${match[1]}${match[2] ?? ""}`.toLowerCase() : null;
+}
+
+export function customColorOpacity(value: string): number {
+  const match = /^custom-[\da-f]{6}([\da-f]{2})$/i.exec(value);
+  return match ? parseInt(match[1], 16) / 255 : 1;
+}
+
 function hexToHsl(hex: string): [number, number, number] | null {
-  if (!/^#[\da-f]{6}$/i.test(hex)) return null;
+  if (!/^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(hex)) return null;
   const red = parseInt(hex.slice(1, 3), 16) / 255;
   const green = parseInt(hex.slice(3, 5), 16) / 255;
   const blue = parseInt(hex.slice(5, 7), 16) / 255;
@@ -309,7 +319,7 @@ export function getTargetPalette(
     return err({ kind: "material-not-found", material });
   }
 
-  const customMatch = /^custom-([\da-f]{6})$/i.exec(targetColor);
+  const customMatch = /^custom-([\da-f]{6})(?:[\da-f]{2})?$/i.exec(targetColor);
   if (customMatch) {
     const baseColors =
       materialMeta.palettes[materialMeta.default]?.[materialMeta.base];
@@ -440,6 +450,12 @@ export function getPaletteOptions(
       let palette = null;
       if (selectedColor === CUSTOM_KEY || (!selectedColor && color.source)) {
         palette = color.source ?? null;
+      } else if (selectedColor && isCustomColorKey(selectedColor)) {
+        palette = getTargetPalette(
+          catalog,
+          material ?? color.material,
+          selectedColor,
+        ).unwrapOr(null);
       } else if (material !== undefined) {
         palette = getTargetPalette(
           catalog,
