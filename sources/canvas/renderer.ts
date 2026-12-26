@@ -120,6 +120,7 @@ type CustomAnimationItem = {
 type CustomSpriteAreaItem = {
   type: "custom_sprite";
   zPos: number;
+  layerNum: number;
   spritePath: string;
   itemId: string;
   animation: string;
@@ -131,6 +132,7 @@ type CustomSpriteAreaItem = {
 type ExtractedFramesAreaItem = {
   type: "extracted_frames";
   zPos: number;
+  layerNum: number;
   spritePath: string;
   itemId: string;
   animation: string;
@@ -617,6 +619,7 @@ async function runRenderCharacter(
             areaItems.push({
               type: "custom_sprite",
               zPos: item.zPos,
+              layerNum: item.layerNum,
               spritePath: item.spritePath,
               itemId: item.itemId,
               animation: customAnimName,
@@ -636,6 +639,7 @@ async function runRenderCharacter(
               areaItems.push({
                 type: "extracted_frames",
                 zPos: item.zPos,
+                layerNum: item.layerNum,
                 spritePath: item.source.spritePath,
                 itemId: item.itemId,
                 animation: item.animation,

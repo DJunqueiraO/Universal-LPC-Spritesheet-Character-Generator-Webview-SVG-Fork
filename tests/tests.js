@@ -43,6 +43,7 @@ import "./components/tree/PaletteSelectModal_spec.js";
 import "./components/tree/TreeModels_spec.ts";
 import "./components/preview/AnimationPreview_spec.js";
 import "./components/preview/FullSpritesheetPreview_spec.js";
+import "./state/composition-index_spec.ts";
 import "./components/preview/ScrollableContainer_spec.js";
 import "./components/preview/PreviewMetadataLoadingOverlay_spec.js";
 import "./components/preview/PinchToZoom_spec.js";

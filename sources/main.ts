@@ -184,6 +184,7 @@ document.addEventListener("DOMContentLoaded", () => {
       m(FullSpritesheetPreview, {
         catalog: applicationCatalog,
         state: applicationState,
+        createDownloadModel: applicationModels.createDownloadModel,
       }),
   });
 

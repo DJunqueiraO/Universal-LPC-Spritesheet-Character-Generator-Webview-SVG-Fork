@@ -17,6 +17,7 @@ import { ScrollableContainer } from "./ScrollableContainer.ts";
 import { PreviewMetadataLoadingOverlay } from "./PreviewMetadataLoadingOverlay.ts";
 import type { CatalogReader } from "../../state/catalog.ts";
 import { savePersistentPreferences } from "../../state/preferences.ts";
+import type { DownloadModel } from "../../models/download.ts";
 
 type SpritesheetCanvasAttrs = {
   state: State;
@@ -141,15 +142,23 @@ const SpritesheetCanvas: m.Component<
   },
 };
 
-type FullSpritesheetPreviewState = { zoomLevel: number };
+type FullSpritesheetPreviewState = {
+  zoomLevel: number;
+  isExportingComposition: boolean;
+};
 
 export const FullSpritesheetPreview: m.Component<
-  { catalog: CatalogReader; state: State },
+  {
+    catalog: CatalogReader;
+    state: State;
+    createDownloadModel: () => DownloadModel;
+  },
   FullSpritesheetPreviewState
 > = {
   oninit(vnode) {
     const { state } = vnode.attrs;
     vnode.state.zoomLevel = state.fullSpritesheetCanvasZoomLevel || 1;
+    vnode.state.isExportingComposition = false;
   },
   onupdate(vnode) {
     const { state } = vnode.attrs;
@@ -157,6 +166,7 @@ export const FullSpritesheetPreview: m.Component<
   },
   view(vnode) {
     const { catalog, state } = vnode.attrs;
+    const downloadModel = vnode.attrs.createDownloadModel();
     return m(
       CollapsibleSection,
       {
@@ -251,6 +261,45 @@ export const FullSpritesheetPreview: m.Component<
             catalog,
             state,
           }),
+        ]),
+        m("div.buttons.is-right.mt-3.mb-0", [
+          m(
+            "button.button.is-primary",
+            {
+              type: "button",
+              disabled:
+                downloadModel.compositionBundleDisabled ||
+                vnode.state.isExportingComposition,
+              title: downloadModel.compositionBundleTitle,
+              class: vnode.state.isExportingComposition ? "is-loading" : "",
+              onclick: async () => {
+                if (
+                  downloadModel.compositionBundleDisabled ||
+                  vnode.state.isExportingComposition
+                )
+                  return;
+                vnode.state.isExportingComposition = true;
+                m.redraw();
+                try {
+                  await downloadModel.exportCompositionBundle();
+                } catch (error) {
+                  if (
+                    error instanceof DOMException &&
+                    error.name === "AbortError"
+                  )
+                    return;
+                  console.error("Failed to export spritesheet bundle:", error);
+                  alert(
+                    "Failed to export the spritesheet bundle. Check the browser console for details.",
+                  );
+                } finally {
+                  vnode.state.isExportingComposition = false;
+                  m.redraw();
+                }
+              },
+            },
+            "Download Spritesheet + Index (ZIP)",
+          ),
         ]),
       ],
     );

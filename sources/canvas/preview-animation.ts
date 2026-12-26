@@ -231,3 +231,7 @@ export function setCustomAnimYPositions(
 ): void {
   customAnimYPositions = yPositions;
 }
+
+export function getCustomAnimYPositions(): Record<string, number> {
+  return { ...customAnimYPositions };
+}
