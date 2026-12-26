@@ -284,7 +284,7 @@ function hashVariantsEqual(a: string, b: string): boolean {
 }
 
 function isCustomColorValue(value: string): boolean {
-  return /^custom-[\da-f]{6}$/i.test(value);
+  return /^custom-[\da-f]{6}(?:[\da-f]{2})?$/i.test(value);
 }
 
 export function resolveHashParamFromHashMatch({

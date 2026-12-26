@@ -37,3 +37,10 @@
 .palette-color-picker:disabled {
   cursor: not-allowed;
 }
+
+.palette-color-hex {
+  width: 7rem;
+  min-width: 7rem;
+  font-family: monospace;
+  user-select: text;
+}

@@ -43,7 +43,8 @@ describe("FullSpritesheetPreview", function () {
 
   it("renders the spritesheet canvas and default checkbox state", function () {
     m.mount(host, {
-      view: () => m(FullSpritesheetPreview, { catalog, state }),
+      view: () =>
+        m(FullSpritesheetPreview, { catalog, state, createDownloadModel }),
     });
 
     const sheet = host.querySelector("#spritesheet-preview");
@@ -54,11 +55,16 @@ describe("FullSpritesheetPreview", function () {
     assert.strictEqual(checkboxes.length, 2);
     assert.strictEqual(checkboxes[0].checked, true);
     assert.strictEqual(checkboxes[1].checked, false);
+    assert.include(
+      host.querySelector("button.is-primary").textContent,
+      "Download Spritesheet + Index",
+    );
   });
 
   it("writes transparency grid and mask flags from the checkboxes", function () {
     m.mount(host, {
-      view: () => m(FullSpritesheetPreview, { catalog, state }),
+      view: () =>
+        m(FullSpritesheetPreview, { catalog, state, createDownloadModel }),
     });
 
     const checkboxes = host.querySelectorAll('input[type="checkbox"]');
@@ -73,7 +79,8 @@ describe("FullSpritesheetPreview", function () {
 
   it("writes fullSpritesheetCanvasZoomLevel from the zoom slider", function () {
     m.mount(host, {
-      view: () => m(FullSpritesheetPreview, { catalog, state }),
+      view: () =>
+        m(FullSpritesheetPreview, { catalog, state, createDownloadModel }),
     });
 
     const slider = host.querySelector("input[type=range]");
@@ -88,11 +95,19 @@ describe("FullSpritesheetPreview", function () {
   it("shows a busy overlay while the character is rendering", function () {
     state.isRenderingCharacter = true;
     m.mount(host, {
-      view: () => m(FullSpritesheetPreview, { catalog, state }),
+      view: () =>
+        m(FullSpritesheetPreview, { catalog, state, createDownloadModel }),
     });
 
     const busy = host.querySelector(".preview-canvas-busy");
     assert.notEqual(busy, null);
     assert.notEqual(busy.querySelector("span.loading"), null);
   });
+
+  function createDownloadModel() {
+    return {
+      compositionBundleDisabled: false,
+      async exportCompositionBundle() {},
+    };
+  }
 });

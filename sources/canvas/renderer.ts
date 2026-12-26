@@ -102,6 +102,7 @@ export type DrawCall = {
   layerNum: number;
   animation: string;
   yPos: number;
+  sourceSize?: { width: number; height: number };
   needsRecolor?: boolean;
   source: LayerSource;
 };
@@ -120,6 +121,7 @@ type CustomAnimationItem = {
 type CustomSpriteAreaItem = {
   type: "custom_sprite";
   zPos: number;
+  layerNum: number;
   spritePath: string;
   itemId: string;
   animation: string;
@@ -131,6 +133,7 @@ type CustomSpriteAreaItem = {
 type ExtractedFramesAreaItem = {
   type: "extracted_frames";
   zPos: number;
+  layerNum: number;
   spritePath: string;
   itemId: string;
   animation: string;
@@ -578,6 +581,10 @@ async function runRenderCharacter(
     // Draw all items in sorted z-order
     for (const { item, img, success } of loadedItems) {
       if (success && img) {
+        item.sourceSize = {
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+        };
         const recolorStart = performance.now();
         const imageToDraw = await getImageToDraw(
           catalog,
@@ -617,6 +624,7 @@ async function runRenderCharacter(
             areaItems.push({
               type: "custom_sprite",
               zPos: item.zPos,
+              layerNum: item.layerNum,
               spritePath: item.spritePath,
               itemId: item.itemId,
               animation: customAnimName,
@@ -636,6 +644,7 @@ async function runRenderCharacter(
               areaItems.push({
                 type: "extracted_frames",
                 zPos: item.zPos,
+                layerNum: item.layerNum,
                 spritePath: item.source.spritePath,
                 itemId: item.itemId,
                 animation: item.animation,

@@ -11,6 +11,7 @@ type ItemWithRecolorsState = {
   isLoading?: boolean;
   imagesLoaded: number;
   lastPreviewKey: string;
+  hexDrafts: Record<number, string>;
 };
 
 function previewKey(
@@ -23,11 +24,12 @@ function previewKey(
 function renderPaletteOptions(
   options: readonly RecolorPaletteOptionModel[],
   disabled: boolean,
+  state: ItemWithRecolorsState,
 ) {
   if (options.length === 0) return null;
   return m(
     "div.ml-3.is-align-items-center.palette-recolor-list",
-    options.map((option) =>
+    options.map((option, index) =>
       m("div.is-flex.palette-recolor-item", [
         m("label", option.label ?? "Color"),
         m("input.input[type=color].palette-color-picker", {
@@ -38,6 +40,33 @@ function renderPaletteOptions(
           onchange: (event: Event) =>
             option.selectColor((event.currentTarget as HTMLInputElement).value),
         }),
+        m("input.input.palette-color-hex", {
+          value: state.hexDrafts[index] ?? option.hexColor,
+          disabled,
+          "aria-label": `${option.label ?? "Palette"} hex color`,
+          maxlength: 9,
+          onclick: (event: MouseEvent) => event.stopPropagation(),
+          onfocus: (event: FocusEvent) =>
+            (event.currentTarget as HTMLInputElement).select(),
+          oninput: (event: Event) => {
+            const input = event.currentTarget as HTMLInputElement;
+            state.hexDrafts[index] = input.value;
+          },
+          onchange: (event: Event) => {
+            const input = event.currentTarget as HTMLInputElement;
+            const hex = (state.hexDrafts[index] ?? input.value).trim();
+            if (/^#?[\da-f]{6}(?:[\da-f]{2})?$/i.test(hex)) {
+              option.selectColor(hex.startsWith("#") ? hex : `#${hex}`);
+            }
+            delete state.hexDrafts[index];
+          },
+          onkeydown: (event: KeyboardEvent) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              (event.currentTarget as HTMLInputElement).blur();
+            }
+          },
+        }),
       ]),
     ),
   );
@@ -47,6 +76,9 @@ export const ItemWithRecolors: m.Component<
   { createModel: () => ItemWithRecolorsModel },
   ItemWithRecolorsState
 > = {
+  oninit(vnode) {
+    vnode.state.hexDrafts ??= {};
+  },
   view(vnode) {
     const model = vnode.attrs.createModel();
     const {
@@ -162,6 +194,7 @@ export const ItemWithRecolors: m.Component<
                   renderPaletteOptions(
                     paletteOptions,
                     !isCompatible || !paletteReady,
+                    rootViewNode.state,
                   ),
                 ],
               ),
@@ -247,6 +280,7 @@ export const ItemWithRecolors: m.Component<
                     renderPaletteOptions(
                       paletteOptions,
                       !isCompatible || !paletteReady,
+                      rootViewNode.state,
                     ),
                   ],
                 ),

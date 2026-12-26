@@ -7,6 +7,7 @@ import { drawRecolorPreview } from "../canvas/palette-recolor.ts";
 import { COMPACT_FRAME_SIZE, FRAME_SIZE } from "../state/constants.ts";
 import {
   compilePaletteKey,
+  customColorHex,
   customColorKey,
   CUSTOM_KEY,
   CUSTOM_VERSION,
@@ -65,7 +66,10 @@ function createReadyModel(
   const selectionGroup = option.type_name ?? getSelectionGroup(itemId);
   const selection = state.selections[selectionGroup];
   const activeRecolor = selection?.recolor ?? selectedColors[selectionGroup];
-  const customMatch = /^custom-([\da-f]{6})$/i.exec(activeRecolor ?? "");
+  const activeCustomHex = customColorHex(activeRecolor ?? "");
+  const customMatch = activeCustomHex
+    ? /^#([\da-f]{6})/i.exec(activeCustomHex)
+    : null;
   const customColor =
     (customMatch ? `#${customMatch[1]}` : undefined) ??
     option.colors?.[Math.floor((option.colors.length - 1) / 2)] ??

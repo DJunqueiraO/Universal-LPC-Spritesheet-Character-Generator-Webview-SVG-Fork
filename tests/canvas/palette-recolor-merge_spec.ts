@@ -88,6 +88,30 @@ describe("canvas/palette-recolor.ts single-pass merge (CPU path)", () => {
     expect(right).to.deep.include({ r: 255, g: 255, b: 0 });
   });
 
+  it("applies the alpha byte from a custom RGBA color", async () => {
+    const img = solidCanvas(255, 0, 0);
+    const out = await recolorWithPalette(
+      catalog,
+      img,
+      { body: "custom-0000ff80" },
+      {
+        body: {
+          material: "body",
+          version: "ulpc",
+          source: "light",
+          colors: ["#FF0000"],
+        },
+      },
+    );
+
+    expect(readPixel(out, 0, 0)).to.deep.equal({
+      r: 0,
+      g: 0,
+      b: 255,
+      a: 128,
+    });
+  });
+
   it("leaves non-matching pixels unchanged", async () => {
     const img = solidCanvas(128, 64, 32);
     const mappings = [{ source: ["#FF0000"], target: ["#0000FF"] }];

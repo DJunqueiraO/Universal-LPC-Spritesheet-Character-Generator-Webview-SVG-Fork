@@ -18,7 +18,12 @@ import { get2DContext } from "./canvas-utils.ts";
 import type { CatalogReader, ItemMerged } from "../state/catalog.ts";
 import type { State } from "../state/state.ts";
 import { getLayersToLoad } from "../state/meta.ts";
-import { getPalettesFromMeta, getTargetPalette } from "../state/palettes.ts";
+import {
+  customColorOpacity,
+  getPalettesFromMeta,
+  getTargetPalette,
+  isCustomColorKey,
+} from "../state/palettes.ts";
 import type { PaletteForItem } from "../state/palettes.ts";
 import { COMPACT_FRAME_SIZE, FRAME_SIZE } from "../state/constants.ts";
 import { loadImage } from "./load-image.ts";
@@ -44,7 +49,7 @@ if (USE_WEBGL) {
 }
 
 type Rgb = { r: number; g: number; b: number };
-type ColorPair = { source: Rgb; target: Rgb };
+type ColorPair = { source: Rgb; target: Rgb; opacity: number };
 
 /** Convert hex color string to RGB object. */
 function hexToRgb(hex: string): Rgb | null {
@@ -65,6 +70,7 @@ function hexToRgb(hex: string): Rgb | null {
 function buildColorMap(
   sourcePalette: string[],
   targetPalette: string[],
+  opacity: number,
 ): ColorPair[] {
   const colorPairs: ColorPair[] = [];
 
@@ -73,7 +79,7 @@ function buildColorMap(
     const targetRgb = hexToRgb(targetPalette[i]);
 
     if (sourceRgb && targetRgb) {
-      colorPairs.push({ source: sourceRgb, target: targetRgb });
+      colorPairs.push({ source: sourceRgb, target: targetRgb, opacity });
     }
   }
 
@@ -90,14 +96,14 @@ function findMatchingColor(
   b: number,
   colorPairs: ColorPair[],
   tolerance: number = 1,
-): Rgb | null {
+): ColorPair | null {
   for (const pair of colorPairs) {
     const dr = Math.abs(r - pair.source.r);
     const dg = Math.abs(g - pair.source.g);
     const db = Math.abs(b - pair.source.b);
 
     if (dr <= tolerance && dg <= tolerance && db <= tolerance) {
-      return pair.target;
+      return pair;
     }
   }
   return null;
@@ -128,8 +134,8 @@ function recolorImageCPU(
 
   // Flatten all mappings into a single color pair list
   const colorPairs: ColorPair[] = [];
-  for (const { source, target } of paletteMappings) {
-    const pairs = buildColorMap(source, target);
+  for (const { source, target, opacity = 1 } of paletteMappings) {
+    const pairs = buildColorMap(source, target, opacity);
     for (const p of pairs) colorPairs.push(p);
   }
 
@@ -144,13 +150,13 @@ function recolorImageCPU(
     if (a === 0) continue;
 
     // Find matching color with tolerance
-    const newColor = findMatchingColor(r, g, b, colorPairs);
+    const match = findMatchingColor(r, g, b, colorPairs);
 
-    if (newColor) {
-      pixels[i] = newColor.r;
-      pixels[i + 1] = newColor.g;
-      pixels[i + 2] = newColor.b;
-      // Keep alpha unchanged
+    if (match) {
+      pixels[i] = match.target.r;
+      pixels[i + 1] = match.target.g;
+      pixels[i + 2] = match.target.b;
+      pixels[i + 3] = Math.round(a * match.opacity);
     }
   }
 
@@ -647,7 +653,13 @@ function collectPaletteMappings(
         `Unknown target palette color: ${JSON.stringify(targetColors)}`,
       );
     }
-    mappings.push({ source: palette.colors, target: targetPalette });
+    mappings.push({
+      source: palette.colors,
+      target: targetPalette,
+      opacity: isCustomColorKey(targetColor)
+        ? customColorOpacity(targetColor)
+        : 1,
+    });
   }
   return mappings;
 }

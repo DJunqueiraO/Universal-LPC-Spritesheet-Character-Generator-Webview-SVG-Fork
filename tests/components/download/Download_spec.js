@@ -1,11 +1,14 @@
 import m from "mithril";
 import { assert } from "chai";
 import sinon from "sinon";
+import JSZip from "jszip";
 import { describe, it, beforeEach, afterEach } from "mocha-globals";
 import { Download } from "../../../sources/components/download/Download.ts";
 import { downloadModelFactory } from "../../../sources/models/download.ts";
+import { downloadBlob } from "../../../sources/utils/download-blob.ts";
 import { createCatalog } from "../../../sources/state/catalog.ts";
 import { createState } from "../../../sources/state/state.ts";
+import * as canvasRenderer from "../../../sources/canvas/renderer.ts";
 import { seedCatalog } from "../../browser-catalog-fixture.js";
 
 const ZIP_TITLE = "Wait for layer data to finish loading";
@@ -61,6 +64,8 @@ describe("Download", function () {
     alertStub.restore();
     sinon.restore();
     window.canvasRenderer = previousRenderer;
+    window.JSZip = JSZip;
+    canvasRenderer.resetOffscreenCanvasStateForTests();
   });
 
   it("renders readiness and running snapshots", function () {
@@ -218,11 +223,14 @@ describe("Download", function () {
     assert.isTrue(loadingModel.zipByItemRunning);
     assert.isTrue(loadingModel.zipByAnimationAndItemRunning);
     assert.isTrue(loadingModel.zipIndividualFramesRunning);
+    assert.isTrue(loadingModel.compositionBundleDisabled);
 
     writer.registerLayersMetadata({});
+    state.previewBootstrapRenderDone = true;
     const readyModel = downloadModelFactory.create(catalog, state);
     assert.isFalse(readyModel.zipDisabled);
     assert.isUndefined(readyModel.zipTitle);
+    assert.isFalse(readyModel.compositionBundleDisabled);
   });
 
   it("factory exports and imports JSON through the clipboard", async function () {
@@ -314,5 +322,96 @@ describe("Download", function () {
     await model.exportZipByAnimationAndItem();
     await model.exportZipByAnimationAndFrame();
     assert.strictEqual(alertStub.callCount, 4);
+  });
+
+  it("exports the rendered PNG and composition index in one ZIP", async function () {
+    const { reader: catalog, writer } = createCatalog();
+    writer.registerLayersMetadata({});
+    const state = createState();
+    state.previewBootstrapRenderDone = true;
+    canvasRenderer.initCanvas();
+    window.canvasRenderer = canvasRenderer;
+    const previousZip = window.JSZip;
+    let downloadedBlob;
+    const createObjectURL = sinon
+      .stub(URL, "createObjectURL")
+      .callsFake((blob) => {
+        downloadedBlob = blob;
+        return "blob:composition";
+      });
+    sinon.stub(URL, "revokeObjectURL");
+    const nativeCreateElement = document.createElement.bind(document);
+    const linkClick = sinon.spy();
+    let downloadLink;
+    sinon.stub(document, "createElement").callsFake((tagName) => {
+      const element = nativeCreateElement(tagName);
+      if (tagName === "a") {
+        downloadLink = element;
+        element.click = linkClick;
+      }
+      return element;
+    });
+    window.JSZip = JSZip;
+
+    try {
+      const model = downloadModelFactory.create(catalog, state);
+      assert.isFalse(model.compositionBundleDisabled);
+      await model.exportCompositionBundle();
+
+      const savedArchive = await JSZip.loadAsync(downloadedBlob);
+      const png = savedArchive.file("character-spritesheet.png");
+      const indexFile = savedArchive.file("index.json");
+      assert.notEqual(png, null);
+      assert.notEqual(indexFile, null);
+      const index = JSON.parse(await indexFile.async("string"));
+      assert.strictEqual(index.format, "universal-lpc-composition-index");
+      assert.strictEqual(index.image, "character-spritesheet.png");
+      assert.strictEqual(index.composition.width, canvasRenderer.SHEET_WIDTH);
+      assert.strictEqual(index.composition.height, canvasRenderer.SHEET_HEIGHT);
+      assert.isTrue(createObjectURL.calledOnce);
+      assert.isTrue(linkClick.calledOnce);
+      assert.match(downloadLink.download, /-with-index\.zip$/);
+      assert.strictEqual(downloadLink.href, "blob:composition");
+      assert.isFalse(downloadLink.isConnected);
+    } finally {
+      window.JSZip = previousZip;
+    }
+  });
+
+  it("automatically downloads a generated blob using the browser download mechanism", async function () {
+    const nativeCreateElement = document.createElement.bind(document);
+    const linkClick = sinon.spy();
+    let downloadLink;
+    sinon.stub(document, "createElement").callsFake((tagName) => {
+      const element = nativeCreateElement(tagName);
+      if (tagName === "a") {
+        downloadLink = element;
+        element.click = linkClick;
+      }
+      return element;
+    });
+    const createObjectURL = sinon
+      .stub(URL, "createObjectURL")
+      .returns("blob:test-download");
+    sinon.stub(URL, "revokeObjectURL");
+    const setTimeout = sinon
+      .stub(window, "setTimeout")
+      .callsFake((callback) => {
+        callback();
+        return 1;
+      });
+    const blob = new Blob(["zip"], { type: "application/zip" });
+
+    await downloadBlob(Promise.resolve(blob), "character.zip");
+
+    assert.isTrue(createObjectURL.calledOnceWithExactly(blob));
+    assert.isTrue(linkClick.calledOnce);
+    assert.strictEqual(downloadLink.download, "character.zip");
+    assert.strictEqual(downloadLink.href, "blob:test-download");
+    assert.isFalse(downloadLink.isConnected);
+    assert.isTrue(setTimeout.calledOnce);
+    assert.isTrue(
+      URL.revokeObjectURL.calledOnceWithExactly("blob:test-download"),
+    );
   });
 });

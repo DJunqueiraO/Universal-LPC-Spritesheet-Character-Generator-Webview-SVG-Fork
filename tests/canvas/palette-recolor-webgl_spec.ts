@@ -146,6 +146,16 @@ describe("canvas/webgl-palette-recolor.ts pixel parity", function () {
     ]);
   });
 
+  it("matches CPU when a palette mapping applies opacity", async () => {
+    await assertWebGlCpuParity(solidCanvas(255, 0, 0), [
+      {
+        source: ["#FF0000"],
+        target: ["#0000FF"],
+        opacity: 0x50 / 255,
+      },
+    ]);
+  });
+
   it("matches CPU for dual-region two mappings", async () => {
     await assertWebGlCpuParity(
       splitCanvas({ r: 255, g: 0, b: 0 }, { r: 0, g: 255, b: 0 }),

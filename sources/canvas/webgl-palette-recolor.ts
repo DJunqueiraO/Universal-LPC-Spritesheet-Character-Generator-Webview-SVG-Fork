@@ -4,7 +4,11 @@
 import { get2DContext } from "./canvas-utils.ts";
 import { debugLog, debugWarn } from "../utils/debug.ts";
 
-export type PaletteMapping = { source: string[]; target: string[] };
+export type PaletteMapping = {
+  source: string[];
+  target: string[];
+  opacity?: number;
+};
 
 /** WebGL snapshot; CPU recolor still returns a canvas. */
 export type RecolorOutput = HTMLCanvasElement | ImageBitmap;
@@ -100,8 +104,8 @@ void main() {
         vec3 diff = abs(color.rgb - sourceColor);
         if (diff.r < 0.004 && diff.g < 0.004 && diff.b < 0.004) {
             // Match found - get target color from second row
-            vec3 targetColor = texture2D(u_palette, vec2(paletteX, 0.75)).rgb;
-            gl_FragColor = vec4(targetColor, color.a);
+            vec4 targetColor = texture2D(u_palette, vec2(paletteX, 0.75));
+            gl_FragColor = vec4(targetColor.rgb, color.a * targetColor.a);
             return;
         }
     }
@@ -208,7 +212,7 @@ function uploadPaletteTexture(
   const TARGET_ROW_OFFSET = 32 * 4;
 
   let slot = 0;
-  for (const { source, target } of paletteMappings) {
+  for (const { source, target, opacity = 1 } of paletteMappings) {
     const n = Math.min(source.length, target.length);
     for (let i = 0; i < n && slot < 32; i++, slot++) {
       const srcRgb = hexToRgbNormalized(source[i]);
@@ -221,7 +225,7 @@ function uploadPaletteTexture(
       data[TARGET_ROW_OFFSET + slot * 4 + 0] = Math.round(tgtRgb[0] * 255);
       data[TARGET_ROW_OFFSET + slot * 4 + 1] = Math.round(tgtRgb[1] * 255);
       data[TARGET_ROW_OFFSET + slot * 4 + 2] = Math.round(tgtRgb[2] * 255);
-      data[TARGET_ROW_OFFSET + slot * 4 + 3] = 255;
+      data[TARGET_ROW_OFFSET + slot * 4 + 3] = Math.round(opacity * 255);
     }
   }
 

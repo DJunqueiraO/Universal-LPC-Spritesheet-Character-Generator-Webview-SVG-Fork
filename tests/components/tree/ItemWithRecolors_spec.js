@@ -407,6 +407,86 @@ describe("ItemWithRecolors", function () {
     assert.strictEqual(state.selections.clothes.recolor, "custom-123456");
   });
 
+  it("keeps the selected custom color when deselecting and reselecting an item", function () {
+    const meta = seedRecolorShirt();
+    state.expandedNodes.iwr_shirt = true;
+    mountItem(meta);
+
+    const picker = host.querySelector(".palette-color-picker");
+    picker.value = "#123456";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    m.redraw.sync();
+    assert.strictEqual(state.selections.clothes.recolor, "custom-123456");
+
+    host.querySelector("canvas.variant-canvas").click();
+    m.redraw.sync();
+    assert.isUndefined(state.selections.clothes);
+
+    host.querySelector("canvas.variant-canvas").click();
+    m.redraw.sync();
+    assert.strictEqual(state.selections.clothes.recolor, "custom-123456");
+  });
+
+  it("shows an editable and selectable hex field beside the color picker", function () {
+    const meta = seedRecolorShirt();
+    state.expandedNodes.iwr_shirt = true;
+    state.selections.clothes = {
+      itemId: "iwr_shirt",
+      subId: null,
+      variant: null,
+      recolor: "custom-123456",
+      name: "Recolor Tee (#123456)",
+    };
+
+    mountItem(meta);
+
+    const hexField = host.querySelector(".palette-color-hex");
+    assert.notEqual(hexField, null);
+    assert.strictEqual(hexField.value, "#123456");
+    assert.isFalse(hexField.readOnly);
+    hexField.focus();
+    assert.strictEqual(hexField.selectionStart, 0);
+    assert.strictEqual(hexField.selectionEnd, hexField.value.length);
+
+    hexField.value = "ABCDEF";
+    hexField.dispatchEvent(new Event("change", { bubbles: true }));
+    m.redraw.sync();
+    assert.strictEqual(state.selections.clothes.recolor, "custom-abcdef");
+    assert.strictEqual(
+      host.querySelector(".palette-color-hex").value,
+      "#abcdef",
+    );
+    assert.strictEqual(
+      host.querySelector(".palette-color-picker").value,
+      "#abcdef",
+    );
+
+    const alphaHexField = host.querySelector(".palette-color-hex");
+    alphaHexField.value = "#cc866550";
+    alphaHexField.dispatchEvent(new Event("input", { bubbles: true }));
+    alphaHexField.dispatchEvent(new Event("change", { bubbles: true }));
+    m.redraw.sync();
+    assert.strictEqual(state.selections.clothes.recolor, "custom-cc866550");
+    assert.strictEqual(
+      host.querySelector(".palette-color-hex").value,
+      "#cc866550",
+    );
+    assert.strictEqual(
+      host.querySelector(".palette-color-picker").value,
+      "#cc8665",
+    );
+
+    const updatedHexField = host.querySelector(".palette-color-hex");
+    updatedHexField.value = "#invalid";
+    updatedHexField.dispatchEvent(new Event("change", { bubbles: true }));
+    m.redraw.sync();
+    assert.strictEqual(state.selections.clothes.recolor, "custom-cc866550");
+    assert.strictEqual(
+      host.querySelector(".palette-color-hex").value,
+      "#cc866550",
+    );
+  });
+
   it("toggles the item from its preview with default or selected colors", function () {
     const meta = seedRecolorShirt();
     state.expandedNodes.iwr_shirt = true;
