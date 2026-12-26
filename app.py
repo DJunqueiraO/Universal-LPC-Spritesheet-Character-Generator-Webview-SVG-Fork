@@ -123,6 +123,7 @@ def main() -> int:
     )
     try:
         wait_for_vite(vite)
+        webview.settings["ALLOW_DOWNLOADS"] = True
         webview.create_window("LPC Spritesheet Character Generator", URL)
         webview.start(private_mode=False)
     except RuntimeError as error:

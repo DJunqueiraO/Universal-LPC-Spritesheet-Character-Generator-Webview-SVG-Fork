@@ -56,7 +56,7 @@ When using the generator, you can find download a text as csv or plain text file
 
 ![license-sheet](/readme-images/credits-sheet.png)
 
-The full spritesheet preview also offers an automatic ZIP download with the composed PNG and an `index.json` manifest. The manifest lists the source SVGs used, their animation rows, layer numbers, Z positions, and custom-animation layout; source paths are relative to the `spritesheets/` directory. The browser or WebView handles the download using its normal download settings.
+The full spritesheet preview also offers an automatic ZIP download with the composed PNG and an `index.json` manifest. The manifest lists the source SVGs used, their animation rows, layer numbers, Z positions, and custom-animation layout; source paths are relative to the `spritesheets/` directory. In the desktop app, pywebview downloads are enabled so its backend can ask where to save; browsers use their normal download settings.
 
 Alternatively, you can also use the file [CREDITS.csv](/CREDITS.csv).
 
